@@ -1564,7 +1564,7 @@ if(location.hash==='#shot-form')openForm(null);
 if(location.hash==='#shot-settings'){renderCatManage();document.getElementById('settingsModal').classList.add('open');}
 })();
 </script>
-<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(function(r){r.update();}).catch(function(){});}</script>
 
 </div>
 <script>try{localStorage.removeItem('wahaj_lock_v1');localStorage.removeItem('wahaj_lock_asked')}catch(e){}</script>
