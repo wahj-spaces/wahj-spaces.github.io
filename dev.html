@@ -252,6 +252,11 @@ nav.tabs button{position:relative}
       <div class="set-row"><span>مزامنة الآن</span><button id="syncNowBtn">🔄 مزامنة</button></div>
       <div class="set-row"><span>رفع بيانات هذا الجهاز للسحابة</span><button id="syncUploadBtn">رفع ⬆️</button></div>
     </div>
+    <div class="set-h">القفل والخصوصية</div>
+    <div class="set-row"><span>قفل التطبيق برمز PIN</span><span id="lockState" style="font-size:12px;color:var(--muted)"></span></div>
+    <div class="set-row"><span>تفعيل أو تغيير الرمز</span><button id="lockSetBtn">🔒 تعيين</button></div>
+    <div class="set-row"><span>إيقاف القفل</span><button id="lockOffBtn">إيقاف</button></div>
+    <div class="set-row"><span>قفل التطبيق الآن</span><button id="lockNowBtn">قفل 🔒</button></div>
     <div class="set-h">سلة المحذوفات</div>
     <div id="trashList"></div>
     <div class="set-h">النسخ الاحتياطي التلقائي اليومي</div>
@@ -1492,5 +1497,79 @@ if(location.hash==='#shot-settings'){renderCatManage();document.getElementById('
 })();
 </script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
+
+<style>
+#lockScreen{position:fixed;inset:0;z-index:99999;background:#0f1218;display:none;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center}
+#lockScreen img{width:120px;max-width:45vw;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.4);margin-bottom:18px}
+#lockTitle{color:#f5f4f1;font-size:18px;font-weight:800;margin-bottom:6px}
+#lockSub{color:#8a8f98;font-size:13px;margin-bottom:20px}
+#lockScreen input{width:220px;padding:12px;border:1px solid #2a3040;border-radius:12px;background:#171c26;color:#f5f4f1;font-size:20px;text-align:center;letter-spacing:8px;font-family:inherit;margin-bottom:10px;outline:none}
+#lockScreen input:focus{border-color:var(--accent)}
+#lockGo{width:220px;padding:12px;border:none;border-radius:12px;background:var(--accent);color:#0f1218;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;margin-top:6px}
+#lockSkip{color:#8a8f98;font-size:13px;margin-top:16px;cursor:pointer;text-decoration:underline;background:none;border:none;font-family:inherit}
+#lockErr{color:#e74c3c;font-size:13px;min-height:20px;margin-top:8px}
+</style>
+<div id="lockScreen">
+  <img src="logo.png" alt="وهج المساحات">
+  <div id="lockTitle">أدخل رمز الدخول</div>
+  <div id="lockSub">بياناتك محمية على هذا الجهاز</div>
+  <input id="lockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+  <input id="lockPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="تأكيد الرمز" autocomplete="off" style="display:none;letter-spacing:8px">
+  <button id="lockGo">دخول</button>
+  <button id="lockSkip" style="display:none">تخطي الآن</button>
+  <div id="lockErr"></div>
+</div>
+<script>
+(function(){
+var LKEY='wahaj_lock_v1',AKEY='wahaj_lock_asked';
+var scr=document.getElementById('lockScreen'),pin=document.getElementById('lockPin'),pin2=document.getElementById('lockPin2'),err=document.getElementById('lockErr'),title=document.getElementById('lockTitle'),sub=document.getElementById('lockSub'),go=document.getElementById('lockGo'),skip=document.getElementById('lockSkip');
+var mode='unlock',afterVerify=null,hiddenAt=0;
+function getLock(){try{return JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){return null}}
+function setLock(o){if(o)localStorage.setItem(LKEY,JSON.stringify(o));else localStorage.removeItem(LKEY)}
+function hpin(salt,v){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+'::'+v)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')})}
+function refreshState(){var el=document.getElementById('lockState');if(el)el.textContent=getLock()?'مفعّل على هذا الجهاز':'غير مفعّل';}
+function show(m,after){
+  mode=m;afterVerify=after||null;err.textContent='';pin.value='';pin2.value='';
+  pin.placeholder='••••';pin2.style.display='none';skip.style.display='none';
+  if(m==='unlock'){title.textContent='أدخل رمز الدخول';sub.textContent='بياناتك محمية على هذا الجهاز';go.textContent='دخول';}
+  else if(m==='setup'){title.textContent='أنشئ رمز دخول (4-6 أرقام)';sub.textContent='يُطلب الرمز عند فتح التطبيق على هذا الجهاز';pin2.style.display='';skip.style.display=getLock()?'none':'';go.textContent='حفظ الرمز';}
+  else if(m==='verify'){title.textContent='أدخل الرمز الحالي';sub.textContent='';go.textContent='متابعة';}
+  scr.style.display='flex';setTimeout(function(){pin.focus()},60);
+}
+function hide(){scr.style.display='none';refreshState();}
+function okPin(v){return /^[0-9]{4,6}$/.test(v)}
+go.addEventListener('click',function(){
+  var v=pin.value.trim();
+  if(mode==='setup'){
+    if(!okPin(v)){err.textContent='الرمز 4 إلى 6 أرقام';return;}
+    if(pin2.value.trim()!==v){err.textContent='التأكيد غير مطابق';return;}
+    var salt=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+    hpin(salt,v).then(function(h){setLock({salt:salt,h:h,setAt:Date.now()});localStorage.setItem(AKEY,'1');hide();});
+    return;
+  }
+  var L=getLock();
+  if(!L){hide();return;}
+  hpin(L.salt,v).then(function(h){
+    if(h===L.h){
+      if(mode==='verify'&&afterVerify){var a=afterVerify;afterVerify=null;if(a==='off'){setLock(null);hide();}else if(a==='change'){show('setup');}return;}
+      hide();
+    }else{err.textContent='رمز غير صحيح';pin.value='';}
+  });
+});
+pin.addEventListener('keydown',function(e){if(e.key==='Enter')go.click();});
+pin2.addEventListener('keydown',function(e){if(e.key==='Enter')go.click();});
+skip.addEventListener('click',function(){localStorage.setItem(AKEY,'1');hide();});
+document.getElementById('lockSetBtn').addEventListener('click',function(){if(getLock())show('verify','change');else show('setup');});
+document.getElementById('lockOffBtn').addEventListener('click',function(){if(getLock())show('verify','off');else refreshState();});
+document.getElementById('lockNowBtn').addEventListener('click',function(){if(getLock())show('unlock');});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){hiddenAt=Date.now();}
+  else if(getLock()&&hiddenAt&&Date.now()-hiddenAt>60000){show('unlock');}
+});
+refreshState();
+if(getLock())show('unlock');
+else if(!localStorage.getItem(AKEY))show('setup');
+})();
+</script>
 </body>
 </html>
