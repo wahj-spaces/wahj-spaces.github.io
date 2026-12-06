@@ -515,6 +515,7 @@ function renderList(){
       '<div class="actions">'+
       (phone?'<button class="act-call">📞 اتصال</button>':'')+
       '<button class="act-wa wa">🟢 واتساب</button>'+
+      (e.sec==='customers'?'<button class="act-quote" style="border-color:#c9a227;color:#8a6d10">📄 عرض سعر</button>':'')+
       '<button class="act-edit">✏️ تعديل</button>'+
       '<button class="act-del del">🗑️ حذف</button>'+
       '</div>'+
@@ -718,6 +719,8 @@ document.getElementById('list').addEventListener('click',function(e){
     var w=waPhone(entry.phone);
     if(w){var u='https://wa.me/'+w;if(entry.sec==='customers')u+='?text='+encodeURIComponent(waMsg());window.open(u,'_blank');}
     else toast('لا يوجد رقم جوال');
+  }else if(e.target.closest('.act-quote')){
+    openQuoteForm(null,entry.id,'');
   }else if(e.target.closest('.act-edit')){
     openForm(entry);
   }else if(e.target.closest('.act-del')){
