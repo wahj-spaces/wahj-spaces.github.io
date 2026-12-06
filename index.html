@@ -181,7 +181,7 @@ nav.tabs button{position:relative}
 .pq-toolbar{max-width:800px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pq-toolbar select,.pq-toolbar button{padding:8px 12px;border:1px solid #bbb;border-radius:8px;font-family:inherit;font-size:13px;background:#fff;cursor:pointer}
 @media print{body>*:not(#printSheet){display:none!important}#printSheet{display:block!important;position:static;padding:0;background:#fff}#pq-paper{box-shadow:none;border-radius:0;max-width:none}.noprint{display:none!important}}
-@page{size:A4;margin:12mm}
+@page{size:A4;margin:10mm}
 @media print{html,body{background:#fff!important;height:auto!important;overflow:visible!important}#printSheet,#printSheet.open{position:static!important;inset:auto!important;overflow:visible!important;height:auto!important;padding:0!important;background:#fff!important;z-index:auto!important}#pq-paper{padding:0;font-size:13px}#pq-paper table{page-break-inside:auto}#pq-paper tr{break-inside:avoid}}
 </style>
 </head>
@@ -1379,30 +1379,34 @@ function paintQuotePaper(q,sv){
   var cust=data.entries.find(function(e){return e.id===src.entryId});
   var NV='#0f1218',GD='#d9b64a',IV='#f7f2e4',LN='#d8d2c0';
   var dstr=new Date(src.at||Date.now()).toLocaleDateString('en-GB');
-  var td='border:1px solid '+LN+';padding:8px 10px';
+  var td='border:1px solid '+LN+';padding:4px 8px';
   var rows=(src.items||[]).map(function(it,i){
     return '<tr style="break-inside:avoid;background:'+(i%2?IV:'#fff')+'"><td style="'+td+';text-align:center">'+(i+1)+'</td><td style="'+td+'">'+esc(it.name)+'</td><td style="'+td+';text-align:center">'+fmtM(it.qty)+'</td><td style="'+td+';text-align:center">'+fmtM(it.price)+'</td><td style="'+td+';text-align:center;font-weight:700">'+fmtM((+it.qty||0)*(+it.price||0))+'</td></tr>';
   }).join('');
-  function info(l,v){var td='border:1px solid '+LN+';padding:5px 10px';return '<tr><td style="'+td+';background:'+IV+';font-weight:800;width:32%">'+l+'</td><td style="'+td+'">'+v+'</td></tr>';}
-  var infoRows=info('العميل',esc(cust?cust.name:'-'))+(cust&&cust.company?info('الجهة',esc(cust.company)):'')+(cust&&cust.phone?info('الجوال','<span dir="ltr">'+esc(cust.phone)+'</span>'):'')+info('رقم العرض',esc(q.num)+(src.v>1?' (إصدار '+src.v+')':''))+info('التاريخ',dstr)+info('حالة العرض',esc(src.status||'مسودة'));
-  function card(l,v,dark){return '<div style="flex:1 1 130px;border:1px solid '+(dark?NV:LN)+';background:'+(dark?NV:IV)+';color:'+(dark?GD:NV)+';padding:10px 12px;text-align:center;border-radius:4px"><div style="font-size:12px;'+(dark?'color:#f4efe0':'color:#555')+'">'+l+'</div><div style="font-weight:800;font-size:16px;margin-top:2px">'+v+' ريال</div></div>';}
-  var cards='<div style="display:flex;gap:8px;margin:8px 0 6px;flex-wrap:wrap">'+card('إجمالي البنود',fmtM(t.sub))+(t.disc?card('الخصم','- '+fmtM(t.disc)):'')+card('ضريبة القيمة المضافة (15%)',fmtM(t.vat))+card('الإجمالي العام (شامل الضريبة)',fmtM(t.total),1)+'</div>'+
-    '<div style="font-size:12px;color:#555;margin-bottom:12px">الأسعار في الجدول غير شاملة ضريبة القيمة المضافة (15%): '+fmtM(t.vat)+' ريال.</div>';
-  function tot(l,v,cls){var bg=cls==='dark'?NV:(cls==='tint'?IV:'#fff'),fg=cls==='dark'?GD:NV;return '<tr style="break-inside:avoid"><td colspan="4" style="border:1px solid '+(cls==='dark'?NV:LN)+';padding:8px 10px;font-weight:800;background:'+bg+';color:'+fg+'">'+l+'</td><td style="border:1px solid '+(cls==='dark'?NV:LN)+';padding:8px 10px;text-align:center;font-weight:800;background:'+bg+';color:'+fg+'">'+v+' ريال</td></tr>';}
+  function info(l,v){return '<td style="'+td+';background:'+IV+';font-weight:800;width:14%;white-space:nowrap">'+l+'</td><td style="'+td+';width:36%">'+v+'</td>';}
+  var cells=[info('العميل',esc(cust?cust.name:'-')),info('رقم العرض',esc(q.num)+(src.v>1?' (إصدار '+src.v+')':''))];
+  if(cust&&cust.company)cells.push(info('الجهة',esc(cust.company)));
+  if(cust&&cust.phone)cells.push(info('الجوال','<span dir="ltr">'+esc(cust.phone)+'</span>'));
+  cells.push(info('التاريخ',dstr));cells.push(info('حالة العرض',esc(src.status||'مسودة')));
+  var infoRows='';for(var ci=0;ci<cells.length;ci+=2)infoRows+='<tr>'+cells[ci]+(cells[ci+1]||'<td style="'+td+'"></td><td style="'+td+'"></td>')+'</tr>';
+  function card(l,v,dark){return '<div style="flex:1;border:1px solid '+(dark?NV:LN)+';background:'+(dark?NV:IV)+';color:'+(dark?GD:NV)+';padding:6px 8px;text-align:center;border-radius:4px"><div style="font-size:11px;'+(dark?'color:#f4efe0':'color:#555')+'">'+l+'</div><div style="font-weight:800;font-size:14px;margin-top:1px">'+v+' ريال</div></div>';}
+  var cards='<div style="display:flex;gap:8px;margin:6px 0 4px;flex-wrap:wrap">'+card('إجمالي البنود',fmtM(t.sub))+(t.disc?card('الخصم','- '+fmtM(t.disc)):'')+card('ضريبة القيمة المضافة (15%)',fmtM(t.vat))+card('الإجمالي العام (شامل الضريبة)',fmtM(t.total),1)+'</div>'+
+    '<div style="font-size:11px;color:#555;margin-bottom:8px">الأسعار في الجدول غير شاملة ضريبة القيمة المضافة (15%): '+fmtM(t.vat)+' ريال.</div>';
+  function tot(l,v,cls){var bg=cls==='dark'?NV:(cls==='tint'?IV:'#fff'),fg=cls==='dark'?GD:NV;return '<tr style="break-inside:avoid"><td colspan="4" style="border:1px solid '+(cls==='dark'?NV:LN)+';padding:5px 8px;font-weight:800;background:'+bg+';color:'+fg+'">'+l+'</td><td style="border:1px solid '+(cls==='dark'?NV:LN)+';padding:5px 8px;text-align:center;font-weight:800;background:'+bg+';color:'+fg+'">'+v+' ريال</td></tr>';}
   var totRows=tot('إجمالي البنود',fmtM(t.sub),'tint')+(t.disc?tot('الخصم','- '+fmtM(t.disc)):'')+(t.disc?tot('المجموع بعد الخصم (غير شامل الضريبة)',fmtM(t.after),'tint'):'')+tot('ضريبة القيمة المضافة (15%)',fmtM(t.vat))+tot('الإجمالي العام (شامل الضريبة)',fmtM(t.total),'dark');
   var nl=(src.notes||'').split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean);
-  var notes=nl.length?'<div style="margin-top:16px;break-inside:avoid"><div style="font-weight:800;font-size:15px;color:'+NV+';border-bottom:2px solid '+GD+';padding-bottom:4px;margin-bottom:6px;display:inline-block">الملاحظات</div><ol style="margin:4px 0 0;padding-right:20px;font-size:13px;line-height:1.9;color:#333">'+nl.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ol></div>':'';
+  var notes=nl.length?'<div style="margin-top:10px;break-inside:avoid"><div style="font-weight:800;font-size:13.5px;color:'+NV+';border-bottom:2px solid '+GD+';padding-bottom:4px;margin-bottom:6px;display:inline-block">الملاحظات</div><ol style="margin:4px 0 0;padding-right:20px;font-size:11.5px;line-height:1.6;color:#333">'+nl.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ol></div>':'';
   document.getElementById('pq-paper').innerHTML=
-  '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid '+GD+';padding-bottom:12px">'+
-    '<div style="display:flex;align-items:center;gap:12px"><img src="logo.png" style="height:64px;width:54px;object-fit:contain" alt=""><div><div style="font-weight:800;font-size:19px;color:'+NV+'">وهج المساحات للمقاولات العامة</div><div style="font-size:12px;color:#666">أرضيات · أثاث · ديكور - توريد وتركيب وتنفيذ</div></div></div>'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid '+GD+';padding-bottom:8px">'+
+    '<div style="display:flex;align-items:center;gap:12px"><img src="logo.png" style="height:50px;width:42px;object-fit:contain" alt=""><div><div style="font-weight:800;font-size:17px;color:'+NV+'">وهج المساحات للمقاولات العامة</div><div style="font-size:12px;color:#666">أرضيات · أثاث · ديكور - توريد وتركيب وتنفيذ</div></div></div>'+
     '<div style="text-align:left;font-size:11.5px;color:#444;line-height:1.7" dir="ltr"><div>0544598981</div><div>wahjspaces@gmail.com</div></div>'+
   '</div>'+
-  '<div style="text-align:center;font-weight:800;font-size:22px;color:'+NV+';margin:16px 0 12px">عرض سعر</div>'+
-  '<table style="width:100%;border-collapse:collapse;font-size:14px">'+infoRows+'</table>'+
-  '<div style="font-weight:800;font-size:15px;margin:16px 0 0;color:'+NV+'">ملخص الإجماليات</div>'+cards+
-  '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead style="display:table-header-group"><tr style="background:'+NV+';color:'+GD+'"><th style="border:1px solid '+NV+';padding:8px;width:36px">م</th><th style="border:1px solid '+NV+';padding:8px;text-align:right">البند</th><th style="border:1px solid '+NV+';padding:8px;width:78px">الكمية</th><th style="border:1px solid '+NV+';padding:8px;width:92px">سعر الوحدة</th><th style="border:1px solid '+NV+';padding:8px;width:104px">الإجمالي</th></tr></thead><tbody>'+rows+totRows+'</tbody></table>'+
+  '<div style="text-align:center;font-weight:800;font-size:19px;color:'+NV+';margin:8px 0 8px">عرض سعر</div>'+
+  '<table style="width:100%;border-collapse:collapse;font-size:12.5px">'+infoRows+'</table>'+
+  '<div style="font-weight:800;font-size:15px;margin:10px 0 0;font-size:13.5px;color:'+NV+'">ملخص الإجماليات</div>'+cards+
+  '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead style="display:table-header-group"><tr style="background:'+NV+';color:'+GD+'"><th style="border:1px solid '+NV+';padding:5px;width:36px">م</th><th style="border:1px solid '+NV+';padding:5px;text-align:right">البند</th><th style="border:1px solid '+NV+';padding:5px;width:78px">الكمية</th><th style="border:1px solid '+NV+';padding:5px;width:92px">سعر الوحدة</th><th style="border:1px solid '+NV+';padding:5px;width:104px">الإجمالي</th></tr></thead><tbody>'+rows+totRows+'</tbody></table>'+
   notes+
-  '<div style="margin-top:26px;text-align:center;font-size:12.5px;color:#555;border-top:1px solid '+LN+';padding-top:12px;break-inside:avoid">يسعدنا خدمتكم دائمًا - وهج المساحات للمقاولات العامة<br>جدة، حي الواحة، شارع محمد بن علي النويري، مبنى 3904 · العنوان المختصر <span dir="ltr">JCWB3904</span><br><span dir="ltr">0544598981 · wahjspaces@gmail.com</span></div>';
+  '<div style="margin-top:12px;text-align:center;font-size:11px;line-height:1.6;color:#555;border-top:1px solid '+LN+';padding-top:6px;break-inside:avoid">يسعدنا خدمتكم دائمًا - وهج المساحات للمقاولات العامة<br>جدة، حي الواحة، شارع محمد بن علي النويري، مبنى 3904 · العنوان المختصر <span dir="ltr">JCWB3904</span><br><span dir="ltr">0544598981 · wahjspaces@gmail.com</span></div>';
 }
 
 var SYNC_URL='https://script.google.com/macros/s/AKfycbypnvBf540v-5PNBw_ZP4Ep92aLnOYeuKS-g076JJx1qGLwCGSpgG7SJV-st7k6I1-P/exec';/*SYNC_URL*/
