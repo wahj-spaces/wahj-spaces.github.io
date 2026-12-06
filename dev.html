@@ -128,6 +128,14 @@ nav.tabs button{position:relative}
 .trash-row button.rstr{color:#1e7a46}
 .trash-row button.pdel{color:var(--danger)}
 .set-h{font-size:14px;font-weight:800;color:var(--ink);margin:16px 2px 4px}
+
+.stars{direction:ltr;display:inline-flex;gap:2px;cursor:pointer;font-size:22px;color:#d8d2c4;align-items:center}
+.stars span[data-v]{cursor:pointer}
+.stars .on{color:#c9a94f}
+.stars.sm{font-size:15px}
+.rate-line{font-size:13px;color:#b08d2e;margin-top:2px}
+.mini-task{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:13px;background:#fff;cursor:pointer}
+.mini-task .due{color:var(--muted);font-size:12px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -179,6 +187,7 @@ nav.tabs button{position:relative}
     <div class="field" id="cityField"><label>المدينة</label><input id="f-city" autocomplete="off"></div>
     <div class="field"><label>البريد الإلكتروني</label><input id="f-email" inputmode="email" autocomplete="off" style="direction:ltr;text-align:right"></div>
     <div class="field"><label>العنوان</label><input id="f-address" autocomplete="off"></div>
+    <div class="field" id="ratingField" style="display:none"><label>التقييم</label><div class="stars" id="f-rating"></div></div>
     <div class="field"><label id="catsLabel">الأقسام</label><div class="cat-check" id="f-cats"></div></div>
     <div class="field"><label>ملاحظات</label><textarea id="f-notes"></textarea></div>
     <div class="row2">
@@ -199,6 +208,8 @@ nav.tabs button{position:relative}
     </div>
     <div class="set-row"><span>نسخة احتياطية من كل البيانات</span><button id="exportBtn">تنزيل ⬇️</button></div>
     <div class="set-row"><span>استعادة من نسخة احتياطية</span><button id="importBtn">استعادة ⬆️</button></div>
+    <div class="set-row"><span>استيراد من ملف إكسل أو CSV (يضاف للقسم المفتوح)</span><button id="xlsBtn">استيراد 📥</button></div>
+    <input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" style="display:none">
     <input type="file" id="importFile" accept="application/json" style="display:none">
     <div id="syncSection" style="display:none">
       <div class="set-row"><span style="font-weight:800">المزامنة بين الأجهزة</span><span id="syncStatus" style="font-size:12px;color:var(--muted)"></span></div>
@@ -219,6 +230,7 @@ nav.tabs button{position:relative}
       <div class="nm" id="d-name"></div>
       <div class="ph" id="d-phone"></div>
       <div class="meta" id="d-meta"></div>
+      <div id="d-rating" style="margin-top:8px"></div>
     </div>
     <div class="quick-log">
       <button id="d-call">📞 اتصال</button>
@@ -235,6 +247,10 @@ nav.tabs button{position:relative}
       <button data-logkind="ملاحظة">+ ملاحظة</button>
     </div>
     <div id="d-log"></div>
+    <div id="d-tasks-wrap" style="display:none">
+      <div class="dash-sec" style="margin-top:14px">المهام المرتبطة</div>
+      <div id="d-tasks"></div>
+    </div>
     <button class="btn ghost" id="d-close" style="margin-top:14px">إغلاق</button>
   </div>
 </div>
@@ -299,6 +315,10 @@ function load(){
 function save(){localStorage.setItem(KEY,JSON.stringify(data));schedulePush();}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
+function normText(s){return String(s||'').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);}).replace(/[ً-ْٰـ]/g,'');}
+function starText(r){r=Math.max(0,Math.min(5,r|0));return '★'.repeat(r)+'☆'.repeat(5-r);}
+function paintStars(el,val){el.innerHTML=[1,2,3,4,5].map(function(i){return '<span data-v="'+i+'" class="'+(i<=val?'on':'')+'">★</span>'}).join('')+(val?'<span data-v="0" style="font-size:12px;color:var(--muted);margin-right:8px">مسح</span>':'');}
+var editingRating=0;
 function normPhone(p){
   var d=String(p||'').replace(/[^0-9]/g,'');
   if(d.indexOf('966')===0&&d.length===12)d='0'+d.slice(3);
@@ -340,19 +360,23 @@ function renderCityFilter(){
 }
 function renderList(){
   var el=document.getElementById('list');
-  var q=search.trim().toLowerCase();
+  var terms=normText(search).split(/\s+/).filter(Boolean);
   var rows=data.entries.filter(function(e){
     if(e.sec!==curSec||e.deleted)return false;
     if(cityFilter&&e.city!==cityFilter)return false;
     if(phoneOnly&&!normPhone(e.phone))return false;
     if(curCat!=='الكل'&&(e.cats||[]).indexOf(curCat)<0)return false;
-    if(q){
-      var hay=((e.name||'')+' '+(e.phone||'')+' '+(e.company||'')+' '+(e.city||'')+' '+(e.notes||'')).toLowerCase();
-      if(hay.indexOf(q)<0)return false;
+    if(terms.length){
+      var hay=normText((e.name||'')+' '+(e.phone||'')+' '+(e.company||'')+' '+(e.city||'')+' '+(e.email||'')+' '+(e.address||'')+' '+(e.notes||'')+' '+((e.cats||[]).join(' ')));
+      var digits=hay.replace(/[^0-9]/g,'');
+      for(var ti=0;ti<terms.length;ti++){
+        var t=terms[ti];
+        if(hay.indexOf(t)<0&&!(/^[0-9]+$/.test(t)&&digits.indexOf(t)>=0))return false;
+      }
     }
     return true;
   }).sort(function(a,b){return (b.created||0)-(a.created||0)});
-  var sig=curSec+'|'+curCat+'|'+cityFilter+'|'+phoneOnly+'|'+q;
+  var sig=curSec+'|'+curCat+'|'+cityFilter+'|'+phoneOnly+'|'+terms.join(' ');
   if(sig!==lastListSig){lastListSig=sig;listShown=PAGE;}
   if(!rows.length){
     el.innerHTML='<div class="empty"><div class="big">📋</div>لا يوجد '+esc(SECTIONS[curSec].title)+' هنا بعد.<br>اضغط + لإضافة أول '+esc(SECTIONS[curSec].singular)+'.</div>';
@@ -373,6 +397,7 @@ function renderList(){
       '<div class="top"><div><div class="name">'+esc(e.name)+'</div>'+
       (phone?'<div class="sub"><span class="phone">'+esc(phone)+'</span></div>':'')+
       (sub?'<div class="sub">'+sub+'</div>':'')+
+      (e.rating?'<div class="rate-line">'+starText(e.rating)+'</div>':'')+
       '</div></div>'+
       ((e.cats&&e.cats.length)?'<div class="tags">'+e.cats.map(function(c){return '<span class="tag">'+esc(c)+'</span>'}).join('')+'</div>':'')+
       (e.notes?'<div class="notes">'+esc(e.notes)+'</div>':'')+
@@ -471,6 +496,17 @@ function openDetail(id){
   if(e.created)rows.push(['أضيف',fmtTime(e.created)]);
   if(e.notes)rows.push(['ملاحظات',e.notes]);
   document.getElementById('d-info').innerHTML=rows.map(function(r){return '<div class="kv"><span class="k">'+esc(r[0])+'</span><span class="v">'+esc(r[1])+'</span></div>'}).join('');
+  var dr=document.getElementById('d-rating');
+  if(e.sec!=='customers'){dr.innerHTML='';paintStars(dr,e.rating||0);dr.style.display='block';}
+  else{dr.style.display='none';dr.innerHTML='';}
+  var rel=(data.tasks||[]).filter(function(t){return t.entryId===e.id&&!t.done&&!t.deleted});
+  var tw=document.getElementById('d-tasks-wrap');
+  if(rel.length){
+    tw.style.display='block';
+    document.getElementById('d-tasks').innerHTML=rel.map(function(t){
+      return '<div class="mini-task" data-tid="'+t.id+'"><span>'+esc(t.title)+'</span>'+(t.due?'<span class="due">'+fmtDate(t.due)+'</span>':'')+'</div>';
+    }).join('');
+  }else{tw.style.display='none';document.getElementById('d-tasks').innerHTML='';}
   renderLog(e);
   document.getElementById('detailModal').classList.add('open');
 }
@@ -494,6 +530,10 @@ function openForm(entry){
   document.getElementById('f-email').value=entry?entry.email||'':'';
   document.getElementById('f-address').value=entry?entry.address||'':'';
   document.getElementById('f-notes').value=entry?entry.notes||'':'';
+  var showRating=curSec!=='customers';
+  document.getElementById('ratingField').style.display=showRating?'block':'none';
+  editingRating=(entry&&entry.rating)||0;
+  if(showRating)paintStars(document.getElementById('f-rating'),editingRating);
   var sel=entry?(entry.cats||[]):[];
   document.getElementById('f-cats').innerHTML=data.cats.map(function(c){
     var on=sel.indexOf(c)>=0;
@@ -538,7 +578,8 @@ document.getElementById('saveForm').addEventListener('click',function(){
       e.city=document.getElementById('f-city').value.trim();
       e.email=document.getElementById('f-email').value.trim();
       e.address=document.getElementById('f-address').value.trim();
-      e.cats=cats;e.notes=document.getElementById('f-notes').value.trim();}
+      e.cats=cats;e.notes=document.getElementById('f-notes').value.trim();
+      if(curSec!=='customers')e.rating=editingRating;}
     toast('تم التعديل');
   }else{
     data.entries.push({id:uid(),sec:curSec,name:name,
@@ -601,6 +642,96 @@ document.getElementById('list').addEventListener('change',function(e){
   save();renderAll();if(cb.checked)toast('أحسنت، تمت المهمة');
 });
 
+/* ---------- excel/csv import ---------- */
+document.getElementById('xlsBtn').addEventListener('click',function(){document.getElementById('xlsFile').click();});
+document.getElementById('xlsFile').addEventListener('change',function(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(/\.csv$/i.test(f.name)){
+    var rd=new FileReader();
+    rd.onload=function(){importRows(parseCsv(rd.result));};
+    rd.readAsText(f,'utf-8');
+    return;
+  }
+  if(window.XLSX){readXlsx(f);return;}
+  toast('جاري تجهيز قارئ الإكسل...');
+  var s=document.createElement('script');
+  s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  s.onload=function(){readXlsx(f);};
+  s.onerror=function(){toast('تعذر تحميل قارئ الإكسل - تأكد من الاتصال');};
+  document.head.appendChild(s);
+});
+function readXlsx(f){
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var wb=XLSX.read(rd.result,{type:'array'});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      importRows(XLSX.utils.sheet_to_json(ws,{header:1,defval:''}));
+    }catch(e){toast('تعذر قراءة الملف');}
+  };
+  rd.readAsArrayBuffer(f);
+}
+function parseCsv(t){
+  var rows=[],row=[],cur='',q=false,i,c;
+  t=String(t||'').replace(/^\uFEFF/,'');
+  for(i=0;i<t.length;i++){c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+    else if(c=='"')q=true;
+    else if(c==','||c==';'||c=='\t'){row.push(cur);cur='';}
+    else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}
+    else cur+=c;}
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(function(r){return r.join('').trim()!=='';});
+}
+function colMap(header){
+  var m={};
+  header.forEach(function(h,i){
+    var k=String(h||'').trim().toLowerCase().replace(/[\s_]+/g,'');
+    if(!k)return;
+    if(/^(name|fullname|الاسم|اسم)$/.test(k))m.name=i;
+    else if(m.phone==null&&/phone|mobile|جوال|هاتف|موبايل|رقم/.test(k))m.phone=i;
+    else if(m.company==null&&/company|شركة|شركه|جهة|مؤسسة|موسسة|معرض/.test(k))m.company=i;
+    else if(m.city==null&&/city|مدينة|المدينه/.test(k))m.city=i;
+    else if(m.email==null&&/email|mail|بريد|ايميل|إيميل|ايميل/.test(k))m.email=i;
+    else if(m.address==null&&/address|عنوان/.test(k))m.address=i;
+    else if(m.notes==null&&/note|ملاحظ/.test(k))m.notes=i;
+    else if(m.type==null&&/customertype|نوعالعميل|النوع|التصنيف/.test(k))m.type=i;
+  });
+  return m;
+}
+function importRows(rows){
+  if(!rows||!rows.length){toast('الملف فارغ');return;}
+  var m=colMap(rows[0]),start=1;
+  if(m.name==null&&m.phone==null){m={name:0,phone:1,company:2,city:3,notes:4};start=0;}
+  var sec=SECTIONS[curSec]?curSec:'customers';
+  var existing={};
+  data.entries.forEach(function(e){if(e.deleted)return;var p=normPhone(e.phone);if(p)existing[p]=1;});
+  var seen={},cand=[],dupe=0,invalid=0;
+  for(var i=start;i<rows.length;i++){
+    var r=rows[i];
+    var name=String(m.name!=null?(r[m.name]||''):'').trim();
+    var phone=normPhone(m.phone!=null?r[m.phone]:'');
+    if(!name&&!phone){invalid++;continue;}
+    if(phone&&(existing[phone]||seen[phone])){dupe++;continue;}
+    var notes=String(m.notes!=null?(r[m.notes]||''):'').trim();
+    var ctype=String(m.type!=null?(r[m.type]||''):'').trim();
+    if(ctype)notes=notes?(ctype+' - '+notes):ctype;
+    cand.push({id:uid(),sec:sec,name:name||phone,phone:phone,
+      company:String(m.company!=null?(r[m.company]||''):'').trim(),
+      city:String(m.city!=null?(r[m.city]||''):'').trim(),
+      email:String(m.email!=null?(r[m.email]||''):'').trim(),
+      address:String(m.address!=null?(r[m.address]||''):'').trim(),
+      cats:[],notes:notes,log:[],created:Date.now()});
+    if(phone)seen[phone]=1;
+  }
+  var msg='القسم: '+SECTIONS[sec].title+'\nسيُضاف: '+cand.length+'\nمكرر (سيُتخطى): '+dupe+'\nصف غير صالح: '+invalid+'\n\nمتابعة الاستيراد؟';
+  if(!cand.length){alert('لا يوجد ما يُضاف.\nمكرر: '+dupe+' | غير صالح: '+invalid);return;}
+  if(!confirm(msg))return;
+  cand.forEach(function(e){data.entries.push(e);});
+  save();renderAll();
+  toast('تم استيراد '+cand.length+' سجل');
+}
+
 /* ---------- tasks form ---------- */
 function openTaskForm(task,entryId){
   editingTaskId=task?task.id:null;
@@ -628,6 +759,24 @@ document.getElementById('saveTask').addEventListener('click',function(){
     toast('أُضيفت المهمة');
   }
   save();document.getElementById('taskModal').classList.remove('open');editingTaskId=null;renderAll();
+});
+
+document.getElementById('f-rating').addEventListener('click',function(e){
+  var s=e.target.closest('span[data-v]');if(!s)return;
+  editingRating=parseInt(s.dataset.v,10)||0;paintStars(this,editingRating);
+});
+document.getElementById('d-rating').addEventListener('click',function(e){
+  var s=e.target.closest('span[data-v]');if(!s)return;
+  var ent=data.entries.find(function(x){return x.id===detailId});if(!ent)return;
+  ent.rating=parseInt(s.dataset.v,10)||0;
+  save();paintStars(this,ent.rating);renderList();
+  toast(ent.rating?('التقييم: '+starText(ent.rating)):'تم مسح التقييم');
+});
+document.getElementById('d-tasks').addEventListener('click',function(e){
+  var row=e.target.closest('[data-tid]');if(!row)return;
+  var t=data.tasks.find(function(x){return x.id===row.dataset.tid});if(!t)return;
+  document.getElementById('detailModal').classList.remove('open');
+  openTaskForm(t);
 });
 
 /* ---------- detail modal + contact log ---------- */
