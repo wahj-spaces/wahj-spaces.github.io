@@ -221,6 +221,7 @@ nav.tabs button{position:relative}
     </div>
     <div id="d-info"></div>
     <div class="dash-sec" style="margin-top:16px">سجل التواصل <span class="more" id="d-addtask">+ مهمة متابعة</span></div>
+    <div class="field" style="margin-bottom:8px"><input id="logText" autocomplete="off" placeholder="تفاصيل التواصل (اختياري): اتفق على زيارة..."></div>
     <div class="quick-log" style="margin-top:0">
       <button data-logkind="اتصال">+ اتصال</button>
       <button data-logkind="واتساب">+ واتساب</button>
@@ -641,8 +642,10 @@ document.getElementById('d-addtask').addEventListener('click',function(){
 document.querySelector('#detailModal .quick-log').addEventListener('click',function(e){
   var b=e.target.closest('[data-logkind]');if(!b)return;
   var ent=data.entries.find(function(x){return x.id===detailId});if(!ent)return;
-  var txt=prompt(b.dataset.logkind+' - اكتب تفاصيل قصيرة (اختياري):')||'';
-  ent.log.push({id:uid(),ts:Date.now(),kind:b.dataset.logkind,text:txt.trim()});
+  var inp=document.getElementById('logText');
+  var txt=(inp.value||'').trim();
+  ent.log.push({id:uid(),ts:Date.now(),kind:b.dataset.logkind,text:txt});
+  inp.value='';
   save();renderLog(ent);toast('سُجل التواصل');
 });
 
