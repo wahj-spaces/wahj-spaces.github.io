@@ -1,5 +1,5 @@
 /* Wahaj Spaces PWA service worker: offline app shell; sync/API always goes to network. */
-var CACHE = 'wahaj-v1';
+var CACHE = 'wahaj-v2';
 var ASSETS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {

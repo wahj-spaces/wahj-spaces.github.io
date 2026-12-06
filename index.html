@@ -181,6 +181,14 @@ function normPhone(p){
   if(d.length===9&&d[0]==='5')d='0'+d;
   return d;
 }
+function waPhone(p){
+  var d=String(p||'').replace(/[^0-9]/g,'');
+  if(d.indexOf('00')===0)d=d.slice(2);
+  if(d.indexOf('966')===0&&d.length===12)return d;
+  if(d.length===11&&d[0]==='0')return '966'+d.slice(1);
+  if(d.length===9&&d[0]==='5')return '966'+d;
+  return d;
+}
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(function(){t.style.display='none'},1800);}
 
 /* ---------- render ---------- */
@@ -311,8 +319,9 @@ document.getElementById('list').addEventListener('click',function(e){
   if(e.target.closest('.act-call')){
     var p=normPhone(entry.phone);if(p)location.href='tel:'+p;
   }else if(e.target.closest('.act-wa')){
-    var txt=card.querySelector('.share-txt').value;
-    window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+    var w=waPhone(entry.phone);
+    if(w)window.open('https://wa.me/'+w,'_blank');
+    else toast('لا يوجد رقم جوال');
   }else if(e.target.closest('.act-edit')){
     openForm(entry);
   }else if(e.target.closest('.act-del')){
