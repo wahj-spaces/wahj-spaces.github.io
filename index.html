@@ -182,7 +182,8 @@ nav.tabs button{position:relative}
 .pq-toolbar select,.pq-toolbar button{padding:8px 12px;border:1px solid #bbb;border-radius:8px;font-family:inherit;font-size:13px;background:#fff;cursor:pointer}
 @media print{body>*:not(#printSheet){display:none!important}#printSheet{display:block!important;position:static;padding:0;background:#fff}#pq-paper{box-shadow:none;border-radius:0;max-width:none}.noprint{display:none!important}}
 @page{size:A4;margin:10mm}
-@media print{html,body{background:#fff!important;height:auto!important;overflow:visible!important}#printSheet,#printSheet.open{position:static!important;inset:auto!important;overflow:visible!important;height:auto!important;padding:0!important;background:#fff!important;z-index:auto!important}#pq-paper{padding:0;font-size:13px}#pq-paper table{page-break-inside:auto}#pq-paper tr{break-inside:avoid}}
+@media print{#pq-paper.pq-fit{min-height:276mm;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}#pq-paper.pq-fit .pq-g{flex:0 0 auto}}
+@media print{html,body{background:#fff!important;padding:0!important;margin:0!important;min-height:0!important;height:auto!important;overflow:visible!important}#printSheet,#printSheet.open{position:static!important;inset:auto!important;overflow:visible!important;height:auto!important;padding:0!important;background:#fff!important;z-index:auto!important}#pq-paper{padding:0;font-size:13px}#pq-paper table{page-break-inside:auto}#pq-paper tr{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -1373,13 +1374,15 @@ document.getElementById('pq-version').addEventListener('change',function(){
 });
 document.getElementById('pq-print').addEventListener('click',function(){window.print();});
 document.getElementById('pq-close').addEventListener('click',function(){document.getElementById('printSheet').classList.remove('open');pqQuoteId=null;});
-function paintQuotePaper(q,sv){
+function quoteHtml(q,sv,k){
   var src=sv?{items:sv.snap.items,discount:sv.snap.discount,notes:sv.snap.notes,status:sv.snap.status,entryId:sv.snap.entryId,v:sv.v,at:sv.at}:{items:q.items,discount:q.discount,notes:q.notes,status:q.status,entryId:q.entryId,v:q.v||1,at:q.updated||q.created};
   var t=quoteTotals(src);
   var cust=data.entries.find(function(e){return e.id===src.entryId});
   var NV='#0f1218',GD='#d9b64a',IV='#f7f2e4',LN='#d8d2c0';
+  function P(n){return (n*k).toFixed(1)+'px'}
+  function F(n){return (n*(1+(k-1)*0.55)).toFixed(1)+'px'}
   var dstr=new Date(src.at||Date.now()).toLocaleDateString('en-GB');
-  var td='border:1px solid '+LN+';padding:4px 8px';
+  var td='border:1px solid '+LN+';padding:'+P(4.5)+' 8px';
   var rows=(src.items||[]).map(function(it,i){
     return '<tr style="break-inside:avoid;background:'+(i%2?IV:'#fff')+'"><td style="'+td+';text-align:center">'+(i+1)+'</td><td style="'+td+'">'+esc(it.name)+'</td><td style="'+td+';text-align:center">'+fmtM(it.qty)+'</td><td style="'+td+';text-align:center">'+fmtM(it.price)+'</td><td style="'+td+';text-align:center;font-weight:700">'+fmtM((+it.qty||0)*(+it.price||0))+'</td></tr>';
   }).join('');
@@ -1389,24 +1392,44 @@ function paintQuotePaper(q,sv){
   if(cust&&cust.phone)cells.push(info('الجوال','<span dir="ltr">'+esc(cust.phone)+'</span>'));
   cells.push(info('التاريخ',dstr));cells.push(info('حالة العرض',esc(src.status||'مسودة')));
   var infoRows='';for(var ci=0;ci<cells.length;ci+=2)infoRows+='<tr>'+cells[ci]+(cells[ci+1]||'<td style="'+td+'"></td><td style="'+td+'"></td>')+'</tr>';
-  function card(l,v,dark){return '<div style="flex:1;border:1px solid '+(dark?NV:LN)+';background:'+(dark?NV:IV)+';color:'+(dark?GD:NV)+';padding:6px 8px;text-align:center;border-radius:4px"><div style="font-size:11px;'+(dark?'color:#f4efe0':'color:#555')+'">'+l+'</div><div style="font-weight:800;font-size:14px;margin-top:1px">'+v+' ريال</div></div>';}
-  var cards='<div style="display:flex;gap:8px;margin:6px 0 4px;flex-wrap:wrap">'+card('إجمالي البنود',fmtM(t.sub))+(t.disc?card('الخصم','- '+fmtM(t.disc)):'')+card('ضريبة القيمة المضافة (15%)',fmtM(t.vat))+card('الإجمالي العام (شامل الضريبة)',fmtM(t.total),1)+'</div>'+
-    '<div style="font-size:11px;color:#555;margin-bottom:8px">الأسعار في الجدول غير شاملة ضريبة القيمة المضافة (15%): '+fmtM(t.vat)+' ريال.</div>';
-  function tot(l,v,cls){var bg=cls==='dark'?NV:(cls==='tint'?IV:'#fff'),fg=cls==='dark'?GD:NV;return '<tr style="break-inside:avoid"><td colspan="4" style="border:1px solid '+(cls==='dark'?NV:LN)+';padding:5px 8px;font-weight:800;background:'+bg+';color:'+fg+'">'+l+'</td><td style="border:1px solid '+(cls==='dark'?NV:LN)+';padding:5px 8px;text-align:center;font-weight:800;background:'+bg+';color:'+fg+'">'+v+' ريال</td></tr>';}
+  function card(l,v,dark){return '<div style="flex:1 1 130px;border:1px solid '+(dark?NV:LN)+';background:'+(dark?NV:IV)+';color:'+(dark?GD:NV)+';padding:'+P(6)+' 8px;text-align:center;border-radius:4px"><div style="font-size:'+F(11)+';'+(dark?'color:#f4efe0':'color:#555')+'">'+l+'</div><div style="font-weight:800;font-size:'+F(14)+';margin-top:1px">'+v+' ريال</div></div>';}
+  var cards='<div style="display:flex;gap:8px;margin:'+P(6)+' 0 4px;flex-wrap:wrap">'+card('إجمالي البنود',fmtM(t.sub))+(t.disc?card('الخصم','- '+fmtM(t.disc)):'')+card('ضريبة القيمة المضافة (15%)',fmtM(t.vat))+card('الإجمالي العام (شامل الضريبة)',fmtM(t.total),1)+'</div>'+
+    '<div style="font-size:'+F(11)+';color:#555">الأسعار في الجدول غير شاملة ضريبة القيمة المضافة (15%): '+fmtM(t.vat)+' ريال.</div>';
+  function tot(l,v,cls){var bg=cls==='dark'?NV:(cls==='tint'?IV:'#fff'),fg=cls==='dark'?GD:NV,bd=cls==='dark'?NV:LN;return '<tr style="break-inside:avoid"><td colspan="4" style="border:1px solid '+bd+';padding:'+P(5)+' 8px;font-weight:800;background:'+bg+';color:'+fg+'">'+l+'</td><td style="border:1px solid '+bd+';padding:'+P(5)+' 8px;text-align:center;font-weight:800;background:'+bg+';color:'+fg+'">'+v+' ريال</td></tr>';}
   var totRows=tot('إجمالي البنود',fmtM(t.sub),'tint')+(t.disc?tot('الخصم','- '+fmtM(t.disc)):'')+(t.disc?tot('المجموع بعد الخصم (غير شامل الضريبة)',fmtM(t.after),'tint'):'')+tot('ضريبة القيمة المضافة (15%)',fmtM(t.vat))+tot('الإجمالي العام (شامل الضريبة)',fmtM(t.total),'dark');
   var nl=(src.notes||'').split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean);
-  var notes=nl.length?'<div style="margin-top:10px;break-inside:avoid"><div style="font-weight:800;font-size:13.5px;color:'+NV+';border-bottom:2px solid '+GD+';padding-bottom:4px;margin-bottom:6px;display:inline-block">الملاحظات</div><ol style="margin:4px 0 0;padding-right:20px;font-size:11.5px;line-height:1.6;color:#333">'+nl.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ol></div>':'';
-  document.getElementById('pq-paper').innerHTML=
-  '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid '+GD+';padding-bottom:8px">'+
-    '<div style="display:flex;align-items:center;gap:12px"><img src="logo.png" style="height:50px;width:42px;object-fit:contain" alt=""><div><div style="font-weight:800;font-size:17px;color:'+NV+'">وهج المساحات للمقاولات العامة</div><div style="font-size:12px;color:#666">أرضيات · أثاث · ديكور - توريد وتركيب وتنفيذ</div></div></div>'+
-    '<div style="text-align:left;font-size:11.5px;color:#444;line-height:1.7" dir="ltr"><div>0544598981</div><div>wahjspaces@gmail.com</div></div>'+
+  var notes=nl.length?'<div class="pq-g" style="break-inside:avoid"><div style="font-weight:800;font-size:'+F(13.5)+';color:'+NV+';border-bottom:2px solid '+GD+';padding-bottom:3px;margin-bottom:5px;display:inline-block">الملاحظات</div><ol style="margin:4px 0 0;padding-right:20px;font-size:'+F(11.5)+';line-height:1.7;color:#333">'+nl.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ol></div>':'';
+  var th='border:1px solid '+NV+';padding:'+P(5)+' 5px';
+  return ''+
+  '<div class="pq-g"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid '+GD+';padding-bottom:8px">'+
+    '<div style="display:flex;align-items:center;gap:12px"><img src="logo.png" style="height:'+P(50)+';width:'+P(42)+';object-fit:contain" alt=""><div><div style="font-weight:800;font-size:'+F(17)+';color:'+NV+'">وهج المساحات للمقاولات العامة</div><div style="font-size:'+F(11.5)+';color:#666">أرضيات · أثاث · ديكور - توريد وتركيب وتنفيذ</div></div></div>'+
+    '<div style="text-align:left;font-size:'+F(11.5)+';color:#444;line-height:1.7" dir="ltr"><div>0544598981</div><div>wahjspaces@gmail.com</div></div>'+
   '</div>'+
-  '<div style="text-align:center;font-weight:800;font-size:19px;color:'+NV+';margin:8px 0 8px">عرض سعر</div>'+
-  '<table style="width:100%;border-collapse:collapse;font-size:12.5px">'+infoRows+'</table>'+
-  '<div style="font-weight:800;font-size:15px;margin:10px 0 0;font-size:13.5px;color:'+NV+'">ملخص الإجماليات</div>'+cards+
-  '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead style="display:table-header-group"><tr style="background:'+NV+';color:'+GD+'"><th style="border:1px solid '+NV+';padding:5px;width:36px">م</th><th style="border:1px solid '+NV+';padding:5px;text-align:right">البند</th><th style="border:1px solid '+NV+';padding:5px;width:78px">الكمية</th><th style="border:1px solid '+NV+';padding:5px;width:92px">سعر الوحدة</th><th style="border:1px solid '+NV+';padding:5px;width:104px">الإجمالي</th></tr></thead><tbody>'+rows+totRows+'</tbody></table>'+
+  '<div style="text-align:center;font-weight:800;font-size:'+F(19)+';color:'+NV+';margin:'+P(8)+' 0 '+P(4)+'">عرض سعر</div></div>'+
+  '<div class="pq-g"><table style="width:100%;border-collapse:collapse;font-size:'+F(12.5)+'">'+infoRows+'</table>'+
+  '<div style="font-weight:800;margin:'+P(10)+' 0 0;font-size:'+F(13.5)+';color:'+NV+'">ملخص الإجماليات</div>'+cards+'</div>'+
+  '<div class="pq-g"><table style="width:100%;border-collapse:collapse;font-size:'+F(12.5)+'"><thead style="display:table-header-group"><tr style="background:'+NV+';color:'+GD+'"><th style="'+th+';width:36px">م</th><th style="'+th+';text-align:right">البند</th><th style="'+th+';width:78px">الكمية</th><th style="'+th+';width:92px">سعر الوحدة</th><th style="'+th+';width:104px">الإجمالي</th></tr></thead><tbody>'+rows+totRows+'</tbody></table></div>'+
   notes+
-  '<div style="margin-top:12px;text-align:center;font-size:11px;line-height:1.6;color:#555;border-top:1px solid '+LN+';padding-top:6px;break-inside:avoid">يسعدنا خدمتكم دائمًا - وهج المساحات للمقاولات العامة<br>جدة، حي الواحة، شارع محمد بن علي النويري، مبنى 3904 · العنوان المختصر <span dir="ltr">JCWB3904</span><br><span dir="ltr">0544598981 · wahjspaces@gmail.com</span></div>';
+  '<div class="pq-g pq-foot" style="text-align:center;font-size:'+F(11)+';line-height:1.7;color:#555;border-top:1px solid '+LN+';padding-top:6px;break-inside:avoid">يسعدنا خدمتكم دائمًا - وهج المساحات للمقاولات العامة<br>جدة، حي الواحة، شارع محمد بن علي النويري، مبنى 3904 · العنوان المختصر <span dir="ltr">JCWB3904</span><br><span dir="ltr">0544598981 · wahjspaces@gmail.com</span></div>';
+}
+function paintQuotePaper(q,sv){
+  var el=document.getElementById('pq-paper');
+  var st=el.style;var sh=document.getElementById('printSheet');var shd=sh.style.display;sh.style.display='block';
+  /* measure at A4 print geometry (190mm wide, 277mm tall) */
+  var H=Math.floor(277*96/25.4)-6;
+  st.cssText='position:absolute;visibility:hidden;width:'+Math.floor(190*96/25.4)+'px;padding:0;max-width:none;box-shadow:none';
+  el.classList.remove('pq-fit');
+  function h(k){el.innerHTML=quoteHtml(q,sv,k);return el.scrollHeight;}
+  var lo=0.74,hi=1.6,k;
+  if(h(lo)>H){k=0.9;}  /* too many rows for one page: normal size, flows to more pages */
+  else{
+    for(var i=0;i<9;i++){var m=(lo+hi)/2;if(h(m)<=H)lo=m;else hi=m;}
+    k=lo;
+  }
+  var fits=h(k)<=H;
+  st.cssText='';sh.style.display=shd;
+  el.innerHTML=quoteHtml(q,sv,k);
+  if(fits)el.classList.add('pq-fit');
 }
 
 var SYNC_URL='https://script.google.com/macros/s/AKfycbypnvBf540v-5PNBw_ZP4Ep92aLnOYeuKS-g076JJx1qGLwCGSpgG7SJV-st7k6I1-P/exec';/*SYNC_URL*/
