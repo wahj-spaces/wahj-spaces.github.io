@@ -1,5 +1,5 @@
-/* Wahaj Spaces PWA service worker v11: instant open from cache, background refresh; install never fails on a single asset; navigation never hangs. */
-var CACHE = 'wahaj-v11';
+/* Wahaj Spaces PWA service worker v12: instant open from cache, background refresh; install never fails on a single asset; navigation never hangs. */
+var CACHE = 'wahaj-v12';
 var ASSETS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-sq-192.png', 'icon-sq-512.png', 'apple-touch-icon.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
