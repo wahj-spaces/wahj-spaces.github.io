@@ -385,6 +385,7 @@ var data=load();
 if(!Array.isArray(data.tasks))data.tasks=[];
   if(!Array.isArray(data.projects))data.projects=[];
   if(!Array.isArray(data.quotes))data.quotes=[];
+  if(!Array.isArray(data.purged))data.purged=[];
 data.entries.forEach(function(e){if(!Array.isArray(e.log))e.log=[];});
 var curSec='home', curCat='الكل', search='', editingId=null, cityFilter='', phoneOnly=false, editingTaskId=null, detailId=null;
 var PAGE=60, listShown=PAGE, lastListSig='';
@@ -958,6 +959,8 @@ document.getElementById('trashList').addEventListener('click',function(e){
   }else if(p){
     var pp=p.dataset.pdel.split(':');var pk=pp[0],pid=pp.slice(1).join(':');
     if(!confirm('حذف نهائي بلا استرجاع. متأكد؟'))return;
+    if(!Array.isArray(data.purged))data.purged=[];
+    if(data.purged.indexOf(pid)<0)data.purged.push(pid);
     if(pk==='task')data.tasks=data.tasks.filter(function(x){return x.id!==pid});
     else if(pk==='project')data.projects=data.projects.filter(function(x){return x.id!==pid});
     else if(pk==='quote')data.quotes=data.quotes.filter(function(x){return x.id!==pid});
@@ -983,6 +986,7 @@ document.getElementById('snapList').addEventListener('click',function(e){
       if(!Array.isArray(data.tasks))data.tasks=[];
   if(!Array.isArray(data.projects))data.projects=[];
   if(!Array.isArray(data.quotes))data.quotes=[];
+  if(!Array.isArray(data.purged))data.purged=[];
       data.entries.forEach(function(x){if(!Array.isArray(x.log))x.log=[];});
       save();renderCatManage();renderTrash();renderSnaps();renderAll();toast('تمت الاستعادة');
     }catch(x){toast('النسخة تالفة')}
@@ -1043,6 +1047,7 @@ document.getElementById('importFile').addEventListener('change',function(e){
       if(!Array.isArray(data.tasks))data.tasks=[];
   if(!Array.isArray(data.projects))data.projects=[];
   if(!Array.isArray(data.quotes))data.quotes=[];
+  if(!Array.isArray(data.purged))data.purged=[];
       data.entries.forEach(function(x){if(!Array.isArray(x.log))x.log=[];});
       save();renderCatManage();renderTrash();renderSnaps();renderAll();toast('تمت الاستعادة');
       document.getElementById('settingsModal').classList.remove('open');
@@ -1376,7 +1381,8 @@ function syncRead(){
   return fetchTimeout(SYNC_URL+'?action=read',null,10000).then(function(r){return r.json()});
 }
 function applyRemote(rev,remote){
-  data={cats:remote.cats||[],entries:remote.entries||[],tasks:remote.tasks||[],projects:remote.projects||[],quotes:remote.quotes||[]};
+  data={cats:remote.cats||[],entries:remote.entries||[],tasks:remote.tasks||[],projects:remote.projects||[],quotes:remote.quotes||[],purged:remote.purged||[]};
+  ['entries','tasks','projects','quotes'].forEach(function(k){data[k]=data[k].filter(function(x){return data.purged.indexOf(x.id)<0});});
   data.entries.forEach(function(e){if(!Array.isArray(e.log))e.log=[];});
   syncRev=rev;localStorage.setItem('wahaj_sync_rev',String(rev));
   localStorage.setItem(KEY,JSON.stringify(data));pendingPush=false;
@@ -1406,7 +1412,10 @@ function mergeData(remote,local){
     var i=quotes.findIndex(function(x){return x.id===t.id});
     if(i>=0)quotes[i]=t;else quotes.push(t);
   });
-  return {cats:cats,entries:out,tasks:tasks,projects:projects,quotes:quotes};
+  var purged=(remote.purged||[]).slice();
+  (local.purged||[]).forEach(function(id){if(purged.indexOf(id)<0)purged.push(id)});
+  function notPurged(x){return purged.indexOf(x.id)<0;}
+  return {cats:cats,entries:out.filter(notPurged),tasks:tasks.filter(notPurged),projects:projects.filter(notPurged),quotes:quotes.filter(notPurged),purged:purged};
 }
 function maybeOfferImport(res){
   if(localStorage.getItem('wahaj_import_asked'))return;
