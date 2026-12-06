@@ -1,5 +1,5 @@
-/* Wahaj Spaces PWA service worker: fresh page when online, offline fallback to cache; sync/API always goes to network. */
-var CACHE = 'wahaj-v3';
+/* Wahaj Spaces PWA service worker: instant open from cache, background refresh; fonts cached; sync/API always on network. */
+var CACHE = 'wahaj-v4';
 var ASSETS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
@@ -15,17 +15,38 @@ self.addEventListener('activate', function (e) {
 });
 
 self.addEventListener('fetch', function (e) {
+  if (e.request.method !== 'GET') return; // sync POSTs stay on network
   var u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // sync POSTs and cross-origin stay on network
-  if (e.request.mode === 'navigate') {
+
+  // Google Fonts: cache-first (immutable, speeds first paint on slow networks)
+  if (u.origin === 'https://fonts.googleapis.com' || u.origin === 'https://fonts.gstatic.com') {
     e.respondWith(
-      fetch(e.request).then(function (r) {
-        if (r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', cp); }); }
-        return r;
-      }).catch(function () { return caches.match('index.html'); })
+      caches.match(e.request).then(function (hit) {
+        return hit || fetch(e.request).then(function (r) {
+          if (r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, cp); }); }
+          return r;
+        });
+      })
     );
     return;
   }
+
+  if (u.origin !== location.origin) return; // cross-origin (sync reads) stay on network
+
+  if (e.request.mode === 'navigate') {
+    // stale-while-revalidate: instant open from cache, refresh cache in background for next open
+    e.respondWith(
+      caches.match('index.html').then(function (hit) {
+        var fresh = fetch(e.request).then(function (r) {
+          if (r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', cp); }); }
+          return r;
+        }).catch(function () { return hit; });
+        return hit || fresh;
+      })
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
       return hit || fetch(e.request).then(function (r) {
