@@ -11,7 +11,8 @@
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --bg:#f5f4f1; --card:#ffffff; --ink:#1d222b; --muted:#7d8288;
@@ -130,6 +131,11 @@ nav.tabs button{position:relative}
 </style>
 </head>
 <body>
+<div id="splash" style="position:fixed;inset:0;background:#0f1218;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .35s">
+  <img src="logo.png" alt="وهج المساحات" style="width:130px;max-width:50vw;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.4)">
+  <div style="color:#d9b64a;font-size:13.5px;font-weight:500">جاري التحميل...</div>
+</div>
+<script>setTimeout(function(){var s=document.getElementById("splash");if(s){s.style.opacity="0";setTimeout(function(){s.style.display="none"},400)}},3000);</script>
 <header>
   <img src="logo.png" alt="وهج المساحات" class="logo-img">
   <p class="tagline">حلول متكاملة في الأرضيات والتأثيث والديكور - توريد وتركيب وتنفيذ</p>
@@ -279,13 +285,13 @@ function dailySnapshot(){
   snaps=snaps.slice(0,7);
   try{localStorage.setItem(SNAP_KEY,JSON.stringify(snaps));}catch(e){}
 }
-dailySnapshot();
+setTimeout(function(){try{dailySnapshot();}catch(e){}},2500);
 
 function load(){
   try{
     var raw=localStorage.getItem(KEY);
     if(raw){var d=JSON.parse(raw);
-      if(d&&d.cats&&d.entries)return d;}
+      if(d&&Array.isArray(d.cats)&&Array.isArray(d.entries))return d;}
   }catch(e){}
   return {cats:DEFAULT_CATS.slice(), entries:[], tasks:[]};
 }
@@ -769,11 +775,19 @@ var pendingPush=false, pushTimer=null, syncing=false;
 function syncStatus(m){var el=document.getElementById('syncStatus');if(el)el.textContent=m;}
 function timeNow(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
 function schedulePush(){pendingPush=true;if(pushTimer)clearTimeout(pushTimer);pushTimer=setTimeout(pushNow,1500);}
+function fetchTimeout(url,opts,ms){
+  return new Promise(function(resolve,reject){
+    var ctrl=('AbortController' in window)?new AbortController():null;
+    var tm=setTimeout(function(){if(ctrl)ctrl.abort();reject(new Error('timeout'));},ms||10000);
+    var o=opts||{};if(ctrl)o.signal=ctrl.signal;
+    fetch(url,o).then(function(r){clearTimeout(tm);resolve(r);},function(e){clearTimeout(tm);reject(e);});
+  });
+}
 function syncPost(body){
-  return fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){return r.json()});
+  return fetchTimeout(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)},15000).then(function(r){return r.json()});
 }
 function syncRead(){
-  return fetch(SYNC_URL+'?action=read').then(function(r){return r.json()});
+  return fetchTimeout(SYNC_URL+'?action=read',null,10000).then(function(r){return r.json()});
 }
 function applyRemote(rev,remote){
   data={cats:remote.cats||[],entries:remote.entries||[],tasks:remote.tasks||[]};
@@ -850,16 +864,20 @@ document.getElementById('syncUploadBtn').addEventListener('click',function(){
 window.addEventListener('online',function(){if(pendingPush)pushNow();else pullNow();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)pullNow();});
 
-renderAll();
+function hideSplash(){var s=document.getElementById('splash');if(s){s.style.opacity='0';setTimeout(function(){s.style.display='none';},400);}}
+try{renderAll();}catch(e){}
+hideSplash();
 setTimeout(function(){
-  var t=todayStr();
-  var n=data.tasks.filter(function(x){return !x.done&&!x.deleted&&x.due&&x.due<=t}).length;
-  if(n)toast('عندك '+n+' مهمة مستحقة اليوم أو متأخرة');
-},1400);
+  try{
+    var t=todayStr();
+    var n=data.tasks.filter(function(x){return !x.done&&!x.deleted&&x.due&&x.due<=t}).length;
+    if(n)toast('عندك '+n+' مهمة مستحقة اليوم أو متأخرة');
+  }catch(e){}
+},1600);
 
 if(SYNC_URL){
   document.getElementById('syncSection').style.display='block';
-  pullNow();
+  setTimeout(function(){pullNow();},600);
   setInterval(function(){if(!document.hidden)pullNow()},60000);
 }
 
