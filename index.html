@@ -359,6 +359,7 @@ nav.tabs button{position:relative}
     <div class="field" style="margin-top:10px"><label>ملاحظات تظهر في العرض</label><textarea id="q-notes" placeholder="مثال: الأسعار تشمل التوريد والتركيب. صلاحية العرض 30 يوم."></textarea></div>
     <div class="row2">
       <button class="btn ghost" id="q-cancel">إلغاء</button>
+      <button class="btn ghost" id="q-preview" style="border-color:var(--accent);color:var(--accent-deep)">👁️ معاينة العرض</button>
       <button class="btn" id="q-save">حفظ العرض</button>
     </div>
   </div>
@@ -1323,6 +1324,23 @@ document.getElementById('q-save').addEventListener('click',function(){
   if(document.getElementById('projectDetailModal').classList.contains('open')&&detailProjectId)renderProjectDetail();
 });
 
+document.getElementById('q-preview').addEventListener('click',function(){
+  var entryId=document.getElementById('q-customer').value||'';
+  if(!entryId){toast('اختر العميل أولاً');return;}
+  var items=qReadItems().filter(function(it){return it.name&&it.qty>0});
+  if(!items.length){toast('أضف بنداً واحداً على الأقل باسم وكمية');return;}
+  var eq=editingQuoteId?data.quotes.find(function(x){return x.id===editingQuoteId}):null;
+  var tmp={num:eq?eq.num:nextQuoteNum(),entryId:entryId,items:items,
+    discount:parseFloat(document.getElementById('q-discount').value)||0,
+    notes:document.getElementById('q-notes').value.trim(),
+    status:document.getElementById('q-status').value,
+    v:eq?(eq.v||1):1,versions:[],updated:Date.now()};
+  pqQuoteId=null;
+  document.getElementById('pq-version').style.display='none';
+  paintQuotePaper(tmp,null);
+  document.getElementById('printSheet').classList.add('open');
+});
+
 /* ----- quote print / PDF ----- */
 function openQuotePrint(qid){
   var q=data.quotes.find(function(x){return x.id===qid});if(!q)return;
@@ -1332,7 +1350,7 @@ function openQuotePrint(qid){
   (q.versions||[]).slice().sort(function(a,b){return b.v-a.v}).forEach(function(sv){
     opts+='<option value="'+sv.v+'">إصدار '+sv.v+' ('+fmtTime(sv.at)+')</option>';
   });
-  sel.innerHTML=opts;sel.value='';
+  sel.innerHTML=opts;sel.value='';sel.style.display='';
   paintQuotePaper(q,null);
   document.getElementById('printSheet').classList.add('open');
 }
