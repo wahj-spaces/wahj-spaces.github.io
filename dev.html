@@ -639,7 +639,7 @@ document.getElementById('d-addtask').addEventListener('click',function(){
   document.getElementById('detailModal').classList.remove('open');
   openTaskForm(null,detailId);
 });
-document.querySelector('#detailModal .quick-log').addEventListener('click',function(e){
+document.getElementById('detailModal').addEventListener('click',function(e){
   var b=e.target.closest('[data-logkind]');if(!b)return;
   var ent=data.entries.find(function(x){return x.id===detailId});if(!ent)return;
   var inp=document.getElementById('logText');
