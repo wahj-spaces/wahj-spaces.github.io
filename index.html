@@ -8,7 +8,20 @@
 <title>وهج المساحات</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="وهج المساحات">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="وهج المساحات">
+<meta property="og:title" content="وهج المساحات">
+<meta property="og:description" content="تطبيق وهج المساحات للمقاولات العامة">
+<meta property="og:url" content="https://wahj-spaces.github.io/">
+<meta property="og:image" content="https://wahj-spaces.github.io/og-share.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://wahj-spaces.github.io/og-share.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -1522,5 +1535,17 @@ if(location.hash==='#shot-settings'){renderCatManage();document.getElementById('
 
 </div>
 <script>try{localStorage.removeItem('wahaj_lock_v1');localStorage.removeItem('wahaj_lock_asked')}catch(e){}</script>
+<div id="pwaBar" hidden style="position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:99999;background:#0f1218;color:#f4efe0;border:1px solid #d9b64a;border-radius:14px;padding:10px 12px;font:600 14px/1.5 Tajawal,sans-serif;display:none;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.45)"><span id="pwaTxt" style="flex:1"></span><button id="pwaGo" style="background:#d9b64a;color:#0f1218;border:0;border-radius:10px;padding:8px 14px;font:700 14px Tajawal,sans-serif">تثبيت</button><button id="pwaX" aria-label="إغلاق" style="background:none;border:0;color:#a9a58f;font-size:20px;padding:4px 8px">×</button></div>
+<script>(function(){try{
+var sa=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(sa||localStorage.getItem('pwaBarOff'))return;
+var bar=document.getElementById('pwaBar'),txt=document.getElementById('pwaTxt'),go=document.getElementById('pwaGo'),dp=null;
+function show(){bar.hidden=false;bar.style.display='flex';}
+document.getElementById('pwaX').onclick=function(){bar.style.display='none';localStorage.setItem('pwaBarOff','1');};
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;txt.textContent='ثبّت تطبيق وهج المساحات على شاشة الموبايل';show();});
+go.onclick=function(){if(dp){dp.prompt();dp=null;bar.style.display='none';}else{bar.style.display='none';}};
+var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+if(ios){txt.innerHTML='للتثبيت: اضغط زر المشاركة ⬆️ في سفاري ثم «إضافة إلى الشاشة الرئيسية»';go.style.display='none';setTimeout(show,2500);}
+window.addEventListener('appinstalled',function(){bar.style.display='none';});
+}catch(e){}})();</script>
 </body>
 </html>

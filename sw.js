@@ -1,6 +1,6 @@
-/* Wahaj Spaces PWA service worker v9: instant open from cache, background refresh; install never fails on a single asset; navigation never hangs. */
-var CACHE = 'wahaj-v9';
-var ASSETS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+/* Wahaj Spaces PWA service worker v10: instant open from cache, background refresh; install never fails on a single asset; navigation never hangs. */
+var CACHE = 'wahaj-v10';
+var ASSETS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-sq-192.png', 'icon-sq-512.png', 'apple-touch-icon.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -43,6 +43,8 @@ self.addEventListener('fetch', function (e) {
   }
 
   if (u.origin !== location.origin) return; // cross-origin (sync reads) stay on network
+  // other sites hosted under this origin (e.g. /website/) are not part of the app: leave them to the network
+  if (u.pathname.indexOf('/website/') === 0 || u.pathname === '/website') return;
 
   if (e.request.mode === 'navigate') {
     // stale-while-revalidate: instant open from cache; if no cache, network with 8s timeout
