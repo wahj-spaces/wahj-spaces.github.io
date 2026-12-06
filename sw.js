@@ -1,5 +1,5 @@
-/* Wahaj Spaces PWA service worker: offline app shell; sync/API always goes to network. */
-var CACHE = 'wahaj-v2';
+/* Wahaj Spaces PWA service worker: fresh page when online, offline fallback to cache; sync/API always goes to network. */
+var CACHE = 'wahaj-v3';
 var ASSETS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
@@ -17,6 +17,15 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // sync POSTs and cross-origin stay on network
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).then(function (r) {
+        if (r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', cp); }); }
+        return r;
+      }).catch(function () { return caches.match('index.html'); })
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
       return hit || fetch(e.request).then(function (r) {
