@@ -269,6 +269,7 @@ var data=load();
 if(!Array.isArray(data.tasks))data.tasks=[];
 data.entries.forEach(function(e){if(!Array.isArray(e.log))e.log=[];});
 var curSec='home', curCat='الكل', search='', editingId=null, cityFilter='', phoneOnly=false, editingTaskId=null, detailId=null;
+var PAGE=60, listShown=PAGE, lastListSig='';
 
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function fmtDate(s){if(!s)return'';var p=s.split('-');return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):s;}
@@ -351,10 +352,14 @@ function renderList(){
     }
     return true;
   }).sort(function(a,b){return (b.created||0)-(a.created||0)});
+  var sig=curSec+'|'+curCat+'|'+cityFilter+'|'+phoneOnly+'|'+q;
+  if(sig!==lastListSig){lastListSig=sig;listShown=PAGE;}
   if(!rows.length){
     el.innerHTML='<div class="empty"><div class="big">📋</div>لا يوجد '+esc(SECTIONS[curSec].title)+' هنا بعد.<br>اضغط + لإضافة أول '+esc(SECTIONS[curSec].singular)+'.</div>';
     return;
   }
+  var moreHtml=rows.length>listShown?'<button id="moreBtn" style="width:100%;padding:12px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:14px;font-weight:700;color:var(--accent-deep);cursor:pointer;font-family:inherit">عرض المزيد ('+(rows.length-listShown)+' متبقي)</button>':'';
+  rows=rows.slice(0,listShown);
   el.innerHTML=rows.map(function(e){
     var phone=normPhone(e.phone);
     var sub=[e.company,e.city].filter(Boolean).map(esc).join(' · ');
@@ -379,7 +384,7 @@ function renderList(){
       '</div>'+
       '<textarea class="share-txt" style="display:none">'+esc(shareText)+'</textarea>'+
     '</div>';
-  }).join('');
+  }).join('')+moreHtml;
 }
 var SEC_TITLES={home:'الرئيسية',tasks:'المهام'};
 function renderAll(){
@@ -548,6 +553,7 @@ document.getElementById('saveForm').addEventListener('click',function(){
   save();closeForm();renderAll();
 });
 document.getElementById('list').addEventListener('click',function(e){
+  if(e.target.closest('#moreBtn')){listShown+=PAGE;renderList();return;}
   var card=e.target.closest('.card');if(!card)return;
   var id=card.dataset.id;
   var entry=data.entries.find(function(x){return x.id===id});if(!entry)return;
