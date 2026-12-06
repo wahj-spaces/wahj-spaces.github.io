@@ -210,6 +210,9 @@ nav.tabs button{position:relative}
     <div class="set-row"><span>استعادة من نسخة احتياطية</span><button id="importBtn">استعادة ⬆️</button></div>
     <div class="set-row"><span>استيراد من ملف إكسل أو CSV (يضاف للقسم المفتوح)</span><button id="xlsBtn">استيراد 📥</button></div>
     <input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" style="display:none">
+    <div class="set-row"><span style="font-weight:800">رسالة واتساب الترحيبية (للعملاء)</span></div>
+    <div style="margin-bottom:8px"><textarea id="waMsgInput" rows="6" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13px"></textarea></div>
+    <div class="set-row"><span style="font-size:12px;color:var(--muted)">تُعبّأ تلقائياً عند الضغط على زر واتساب في قسم العملاء</span><button id="waMsgSave">حفظ الرسالة</button></div>
     <input type="file" id="importFile" accept="application/json" style="display:none">
     <div id="syncSection" style="display:none">
       <div class="set-row"><span style="font-weight:800">المزامنة بين الأجهزة</span><span id="syncStatus" style="font-size:12px;color:var(--muted)"></span></div>
@@ -333,6 +336,8 @@ function waPhone(p){
   if(d.length===9&&d[0]==='5')return '966'+d;
   return d;
 }
+var DEFAULT_WA_MSG="السلام عليكم ورحمة الله وبركاته\n\nأهلًا وسهلًا بكم في وهج المساحات للمقاولات العامة.\n\nنقدم لكم حلولًا متكاملة في الأرضيات (باركيه، فينيل، موكيت وبلاط الموكيت، سجاد)، والأثاث والديكور، توريدًا وتركيبًا وتنفيذًا بجودة عالية والتزام بالمواعيد.\n\nللاستفسار أو طلب عرض سعر تواصلوا معنا على:\n0544598981\n\nيسعدنا خدمتكم دائمًا.\nوهج المساحات";
+function waMsg(){return localStorage.getItem('wahaj_wa_msg')||DEFAULT_WA_MSG;}
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(function(){t.style.display='none'},1800);}
 
 /* ---------- render ---------- */
@@ -602,7 +607,7 @@ document.getElementById('list').addEventListener('click',function(e){
     var p=normPhone(entry.phone);if(p)location.href='tel:'+p;
   }else if(e.target.closest('.act-wa')){
     var w=waPhone(entry.phone);
-    if(w)window.open('https://wa.me/'+w,'_blank');
+    if(w){var u='https://wa.me/'+w;if(entry.sec==='customers')u+='?text='+encodeURIComponent(waMsg());window.open(u,'_blank');}
     else toast('لا يوجد رقم جوال');
   }else if(e.target.closest('.act-edit')){
     openForm(entry);
@@ -643,6 +648,11 @@ document.getElementById('list').addEventListener('change',function(e){
 });
 
 /* ---------- excel/csv import ---------- */
+document.getElementById('waMsgSave').addEventListener('click',function(){
+  var v=document.getElementById('waMsgInput').value.trim();
+  if(!v){localStorage.removeItem('wahaj_wa_msg');document.getElementById('waMsgInput').value=DEFAULT_WA_MSG;toast('رجعت الرسالة الافتراضية');return;}
+  localStorage.setItem('wahaj_wa_msg',v);toast('تم حفظ الرسالة');
+});
 document.getElementById('xlsBtn').addEventListener('click',function(){document.getElementById('xlsFile').click();});
 document.getElementById('xlsFile').addEventListener('change',function(ev){
   var f=ev.target.files[0];ev.target.value='';if(!f)return;
@@ -787,7 +797,9 @@ document.getElementById('d-call').addEventListener('click',function(){
 });
 document.getElementById('d-wa').addEventListener('click',function(){
   var e=data.entries.find(function(x){return x.id===detailId});if(!e)return;
-  var w=waPhone(e.phone);if(w)window.open('https://wa.me/'+w,'_blank');else toast('لا يوجد رقم جوال');
+  var w=waPhone(e.phone);
+  if(w){var u='https://wa.me/'+w;if(e.sec==='customers')u+='?text='+encodeURIComponent(waMsg());window.open(u,'_blank');}
+  else toast('لا يوجد رقم جوال');
 });
 document.getElementById('d-edit').addEventListener('click',function(){
   var e=data.entries.find(function(x){return x.id===detailId});if(!e)return;
@@ -864,6 +876,7 @@ document.getElementById('snapList').addEventListener('click',function(e){
 
 /* ---------- settings ---------- */
 function renderCatManage(){
+  var wmi=document.getElementById('waMsgInput');if(wmi)wmi.value=waMsg();
   document.getElementById('catManage').innerHTML=data.cats.map(function(c){
     var used=data.entries.filter(function(e){return (e.cats||[]).indexOf(c)>=0}).length;
     return '<div class="set-row"><span class="cat-pill"><span class="tag">'+esc(c)+'</span>'+(used?'<span style="font-size:11px;color:var(--muted)">'+used+' سجل</span>':'')+'</span>'+
