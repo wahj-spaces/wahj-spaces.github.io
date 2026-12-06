@@ -1,0 +1,16 @@
+{
+  "name": "وهج المساحات",
+  "short_name": "وهج المساحات",
+  "description": "حلول متكاملة في الأرضيات والتأثيث والديكور - توريد وتركيب وتنفيذ",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1218",
+  "theme_color": "#0f1218",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x230", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x613", "type": "image/png" }
+  ]
+}
